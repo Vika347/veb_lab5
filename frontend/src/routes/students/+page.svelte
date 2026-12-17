@@ -1,16 +1,17 @@
-<!-- список студентов -->
+<!-- Список студентов -->
 <script>
     import { Subject, debounceTime } from 'rxjs';
     import { onMount } from 'svelte';
     import { goto, invalidate } from '$app/navigation';
     import { navigating } from '$app/stores';
+    import { applyAction } from '$app/forms';
+
+    import { startPolling } from '$lib/rxjs/pagePolling.js';
 
     import StudentTable from '$lib/components/StudentTable.svelte';
     import StudentFilters from '$lib/components/StudentFilters.svelte';
     import Pagination from '$lib/components/Pagination.svelte';
     import LoadingSpinner from '$lib/components/LoadingSpinner.svelte';
-
-    import { applyAction } from '$app/forms';
 
     export let data;
 
@@ -19,31 +20,46 @@
     $: students = data.students;
     $: hasNext = data.hasNext;
 
-    // Состояние загрузки из SvelteKit
+    // Состояние загрузки при навигации
     $: loading = $navigating?.to?.url.pathname === '/students';
 
+    // Состояние страницы
     let deleting = false;
+    let searchPending = false;
     let error = '';
 
-    // Синхронизация параметров с серверными данными
-    $: page = data.params.page;
-    $: size = data.params.size;
+    // Параметры страницы
+    let page = 1;
+    let size = 10;
+    let filters = {};
 
-    $: filters = {
-        search: data.params.search,
-        group: data.params.group,
-        dormNumber: data.params.dormNumber,
+    // Синхронизация параметров только при их изменении
+    $: paramsKey = JSON.stringify(data.params);
+    $: syncParams(paramsKey);
 
-        id: data.params.id,
-        isuId: data.params.isuId,
-        roomNumber: data.params.roomNumber,
-        settlementDate: data.params.settlementDate,
-        isForeigner: data.params.isForeigner,
-        notes: data.params.notes,
+    function syncParams(key) {
+        // Не сбрасываем фильтры во время ввода
+        if (searchPending) return;
 
-        sortBy: data.params.sortBy,
-        sortOrder: data.params.sortOrder
-    };
+        const params = JSON.parse(key);
+
+        page = params.page;
+        size = params.size;
+
+        filters = {
+            search: params.search,
+            group: params.group,
+            dormNumber: params.dormNumber,
+            id: params.id,
+            isuId: params.isuId,
+            roomNumber: params.roomNumber,
+            settlementDate: params.settlementDate,
+            isForeigner: params.isForeigner,
+            notes: params.notes,
+            sortBy: params.sortBy,
+            sortOrder: params.sortOrder
+        };
+    }
 
     // RxJS используется для задержки поиска
     const searchSubject = new Subject();
@@ -84,26 +100,37 @@
         filters = newFilters;
         page = 1;
 
+        searchPending = true;
         searchSubject.next();
     }
 
-    // Сброс фильтров
+    // Сброс всех фильтров
     function resetFilters() {
         filters = {
             search: '',
             group: '',
             dormNumber: '',
+            id: '',
+            isuId: '',
+            roomNumber: '',
+            settlementDate: '',
+            isForeigner: '',
+            notes: '',
             sortBy: 'id',
             sortOrder: 'asc'
         };
 
         page = 1;
+        searchPending = false;
+
         loadStudents();
     }
 
     // Переход на другую страницу
     function changePage(newPage) {
         page = newPage;
+        searchPending = false;
+
         loadStudents();
     }
 
@@ -111,6 +138,8 @@
     function changeSize(newSize) {
         size = newSize;
         page = 1;
+        searchPending = false;
+
         loadStudents();
     }
 
@@ -133,6 +162,7 @@
         }
     }
 
+    // Обработка удаления студента через Form Action
     function removeStudent({ cancel }) {
         if (!isAdmin || deleting) {
             cancel();
@@ -173,16 +203,29 @@
         };
     }
 
-    // Подключаем RxJS
+    // Подключаем реактивный поиск и polling
     onMount(() => {
-        const subscription = searchSubject.pipe(
+
+        // Задержка поиска на 400 мс
+        const searchSubscription = searchSubject.pipe(
             debounceTime(400)
         ).subscribe(() => {
+            if (!searchPending) return;
+
+            searchPending = false;
             loadStudents();
         });
 
+        // Фоновое обновление списка каждые 5 секунд
+        const stopPolling = startPolling(
+            'app:students',
+            () => !deleting && !searchPending && !$navigating
+        );
+
+        // Освобождаем ресурсы при закрытии страницы
         return () => {
-            subscription.unsubscribe();
+            stopPolling();
+            searchSubscription.unsubscribe();
             searchSubject.complete();
         };
     });
@@ -220,7 +263,9 @@
 <!-- Загрузка -->
 {#if loading || deleting}
     <LoadingSpinner
-        message={deleting ? 'Удаление студента...' : 'Загрузка студентов...'}
+        message={deleting
+            ? 'Удаление студента...'
+            : 'Загрузка студентов...'}
     />
 {/if}
 

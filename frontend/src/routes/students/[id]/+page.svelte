@@ -1,14 +1,19 @@
 <!-- Досье студента -->
 <script>
+    import { onMount } from 'svelte';
     import { goto as navigate } from '$app/navigation';
+    import { navigating } from '$app/stores';
     import { enhance } from '$app/forms';
+
+    import { startPolling } from '$lib/rxjs/pagePolling.js';
     import LoadingSpinner from '$lib/components/LoadingSpinner.svelte';
 
     export let data;
     export let form;
 
+    // Реактивные данные студента
     $: student = data.student;
-    $: studentId = student.id;
+    $: studentId = student?.id;
     $: isAdmin = data.user?.role === 'ADMIN';
 
     let deleting = false;
@@ -39,8 +44,17 @@
             }
         };
     }
+
+    // Фоновое обновление досье каждые 5 секунд
+    onMount(() => {
+        return startPolling(
+            'app:student',
+            () => !deleting && !$navigating
+        );
+    });
 </script>
 
+<!-- Заголовок страницы -->
 <div class="view__header">
     <h1>📄 Досье студента</h1>
 
@@ -54,16 +68,19 @@
     </button>
 </div>
 
+<!-- Состояние удаления -->
 {#if deleting}
     <LoadingSpinner message="Удаление студента..." />
 {/if}
 
+<!-- Ошибки сервера -->
 {#if form?.message && !deleting}
     <div class="error-message" role="alert">
         {form.message}
     </div>
 {/if}
 
+<!-- Данные студента -->
 {#if student}
     <div class="profile-card">
         <p>
@@ -111,6 +128,7 @@
         </p>
     </div>
 
+    <!-- Действия администратора -->
     {#if isAdmin}
         <div class="form-actions">
             <button
