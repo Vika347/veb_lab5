@@ -1,25 +1,34 @@
-<!-- iragrom — StudentTable -->
 <script>
-    // Массив студентов, полученный от backend
+    import { enhance } from '$app/forms';
+
     export let students = [];
-
-    // Роль текущего пользователя
     export let isAdmin = false;
+    export let deleting = false;
 
-    // Функции для кнопок
     export let onView = () => {};
     export let onEdit = () => {};
-    export let onDelete = () => {};
 
-    // Показываем подтверждение перед удалением
+    // Обработка отправки формы удаления
+    export let onDelete;
+
     function confirmDelete(student) {
-        const confirmed = confirm(
-            `Удалить студента ${student.fullName}?`
-        );
+        return (submission) => {
+            if (deleting) {
+                submission.cancel();
+                return;
+            }
 
-        if (confirmed) {
-            onDelete(student.id);
-        }
+            const confirmed = confirm(
+                `Удалить студента ${student.fullName}?`
+            );
+
+            if (!confirmed) {
+                submission.cancel();
+                return;
+            }
+
+            return onDelete(submission);
+        };
     }
 </script>
 
@@ -68,13 +77,25 @@
                                     Изменить
                                 </button>
 
-                                <button
-                                    type="button"
-                                    class="btn btn--danger btn--small"
-                                    on:click={() => confirmDelete(student)}
+                                <form
+                                    method="POST"
+                                    action="/students?/delete"
+                                    use:enhance={confirmDelete(student)}
                                 >
-                                    Удалить
-                                </button>
+                                    <input
+                                        type="hidden"
+                                        name="id"
+                                        value={student.id}
+                                    />
+
+                                    <button
+                                        type="submit"
+                                        class="btn btn--danger btn--small"
+                                        disabled={deleting}
+                                    >
+                                        Удалить
+                                    </button>
+                                </form>
                             {/if}
                         </div>
                     </td>

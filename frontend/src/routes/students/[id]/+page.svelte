@@ -1,52 +1,70 @@
-<!-- iragrom — досье студента -->
+<!-- Досье студента -->
 <script>
-    import { onMount } from 'svelte';
-    import { goto as navigate, invalidate } from '$app/navigation';
-    import { deleteStudent } from '$lib/services/studentsApi.js';
-    import { notifyStudents } from '$lib/studentChannel.js';
+    import { goto as navigate } from '$app/navigation';
+    import { enhance } from '$app/forms';
     import LoadingSpinner from '$lib/components/LoadingSpinner.svelte';
+
     export let data;
+    export let form;
+
     $: student = data.student;
     $: studentId = student.id;
     $: isAdmin = data.user?.role === 'ADMIN';
-    let loading = false;
-    let error = '';
-    async function removeStudent() {
-        if (!confirm(`Удалить студента ${student.fullName}?`)) return;
-        try { await deleteStudent(studentId); notifyStudents('delete', studentId); await navigate('/students', { invalidateAll: true }); }
-        catch (err) { error = err.message; }
-    }
-    onMount(() => {
-        const channel = new BroadcastChannel('students');
-        channel.onmessage = ({ data }) => {
-            if (String(data.id) !== String(studentId)) return;
-            if (data.type === 'delete') { alert('Студент удалён'); navigate('/students', { invalidateAll: true }); }
-            else invalidate('app:student');
+
+    let deleting = false;
+
+    // Обработка формы удаления
+    function removeStudent({ cancel }) {
+        if (!isAdmin || deleting) {
+            cancel();
+            return;
+        }
+
+        const confirmed = confirm(
+            `Удалить студента ${student.fullName}?`
+        );
+
+        if (!confirmed) {
+            cancel();
+            return;
+        }
+
+        deleting = true;
+
+        return async ({ update }) => {
+            try {
+                await update();
+            } finally {
+                deleting = false;
+            }
         };
-        return () => channel.close();
-    });
+    }
 </script>
+
 <div class="view__header">
     <h1>📄 Досье студента</h1>
 
     <button
         type="button"
         class="btn btn--secondary"
+        disabled={deleting}
         on:click={() => navigate('/students')}
     >
         ← Назад к списку
     </button>
 </div>
 
-{#if loading}
-    <LoadingSpinner message="Загрузка данных студента..." />
+{#if deleting}
+    <LoadingSpinner message="Удаление студента..." />
+{/if}
 
-{:else if error}
+{#if form?.message && !deleting}
     <div class="error-message" role="alert">
-        {error}
+        {form.message}
     </div>
+{/if}
 
-{:else if student}
+{#if student}
     <div class="profile-card">
         <p>
             <span class="label">ФИО:</span>
@@ -87,7 +105,9 @@
 
         <p>
             <span class="label">Заметки:</span>
-            <span class="value">{student.notes || 'Нет заметок'}</span>
+            <span class="value">
+                {student.notes || 'Нет заметок'}
+            </span>
         </p>
     </div>
 
@@ -96,11 +116,25 @@
             <button
                 type="button"
                 class="btn btn--primary"
+                disabled={deleting}
                 on:click={() => navigate(`/students/${studentId}/edit`)}
             >
                 ✏️ Изменить
             </button>
-        <button class="btn btn--danger" on:click={removeStudent}>Удалить</button>
+
+            <form
+                method="POST"
+                action="?/delete"
+                use:enhance={removeStudent}
+            >
+                <button
+                    type="submit"
+                    class="btn btn--danger"
+                    disabled={deleting}
+                >
+                    {deleting ? 'Удаление...' : 'Удалить'}
+                </button>
+            </form>
         </div>
     {/if}
 {/if}

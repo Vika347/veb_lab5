@@ -33,15 +33,33 @@ public class AuthResource {
     @Inject
     private JwtService jwtService;
 
-    // Vika347 — профиль текущего пользователя для ЛР5
     @jakarta.ws.rs.GET
     @Path("/profile")
     public Response profile(@jakarta.ws.rs.HeaderParam("Authorization") String header) {
+
+        if (header == null || !header.startsWith("Bearer ")) {
+            throw new NotAuthorizedException("Bearer");
+        }
+
         String token = header.substring(7).trim();
-        User user = userService.findByUsername(jwtService.getUsernameFromToken(token));
-        if (user == null) throw new NotAuthorizedException("Bearer");
-        return Response.ok(java.util.Map.of("username", user.getUsername(),
-                "email", user.getEmail(), "role", user.getRole().name())).build();
+
+        if (!jwtService.validateAccessToken(token)) {
+            throw new NotAuthorizedException("Bearer");
+        }
+
+        User user = userService.findByUsername(
+                jwtService.getUsernameFromToken(token)
+        );
+
+        if (user == null) {
+            throw new NotAuthorizedException("Bearer");
+        }
+
+        return Response.ok(java.util.Map.of(
+                "username", user.getUsername(),
+                "email", user.getEmail(),
+                "role", user.getRole().name()
+        )).build();
     }
 
     @POST

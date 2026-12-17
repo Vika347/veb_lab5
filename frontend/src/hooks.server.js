@@ -1,18 +1,51 @@
-// Vika347 — защита маршрутов
+// Защита маршрутов и авторизация
 import { redirect, error } from '@sveltejs/kit';
 import { restoreSession } from '$lib/server/session.js';
+
 export async function handle({ event, resolve }) {
     const path = event.url.pathname;
-    if (path === '/logout' && event.request.method === 'POST') return resolve(event);
-    try { await restoreSession(event); } catch { error(503, 'Java-backend недоступен'); }
-    const publicPage = path === '/login' || path === '/register';
+
+    // Выход из аккаунта
+    if (path === '/logout' && event.request.method === 'POST') {
+        return resolve(event);
+    }
+
+    // Восстановление пользовательской сессии
+    try {
+        await restoreSession(event);
+    } catch {
+        error(503, 'Java-backend недоступен');
+    }
+
+    // Публичные страницы
+    const publicPage =
+        path === '/login' || path === '/register';
+
+    // Защита приватных маршрутов
     if (!event.locals.user && !publicPage) {
-        if (path.startsWith('/api/')) return new Response('Требуется авторизация', { status: 401 });
         redirect(303, '/login');
     }
-    if (event.locals.user && publicPage) redirect(303, '/students');
-    if ((path === '/students/new' || /^\/students\/[^/]+\/edit$/.test(path)) && event.locals.user?.role !== 'ADMIN') error(403, 'Недостаточно прав');
+
+    // Авторизованному пользователю не нужны
+    // страницы входа и регистрации
+    if (event.locals.user && publicPage) {
+        redirect(303, '/students');
+    }
+
+    // Защита страниц создания и редактирования
+    const adminPage =
+        path === '/students/new' ||
+        /^\/students\/[^/]+\/edit$/.test(path);
+
+    if (adminPage && event.locals.user?.role !== 'ADMIN') {
+        error(403, 'Недостаточно прав');
+    }
+
+    // Продолжаем обработку запроса
     const response = await resolve(event);
+
+    // Запрещаем HTTP-кеширование персональных данных
     response.headers.set('Cache-Control', 'private, no-store');
+
     return response;
 }

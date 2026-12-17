@@ -1,4 +1,4 @@
-<!-- iragrom — StudentFilters -->
+<!-- — StudentFilters -->
 <script>
     // Фильтры получаем от родительской страницы
     export let filters = {};

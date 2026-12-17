@@ -1,4 +1,4 @@
-<!-- iragrom — Pagination -->
+<!-- — Pagination -->
 <script>
     // Текущая страница и количество записей
     export let page = 1;

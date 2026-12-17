@@ -1,4 +1,4 @@
-<!-- iragrom — LoadingSpinner -->
+<!-- LoadingSpinner -->
 <script>
     // Текст, который показываем во время загрузки
     export let message = 'Загрузка...';

@@ -1,5 +1,5 @@
-// iragrom — валидация
 // Проверка данных студента перед сохранением
+
 export function validateStudent(student) {
     const errors = {};
 
@@ -23,8 +23,8 @@ export function validateStudent(student) {
 
     // Номер ИСУ
     if (
-        !Number.isInteger(Number(student.isuId)) ||
         student.isuId === '' ||
+        !Number.isInteger(Number(student.isuId)) ||
         Number(student.isuId) < 100000 ||
         Number(student.isuId) > 999999
     ) {
@@ -60,6 +60,7 @@ export function validateStudent(student) {
         const tenYearsAgo = new Date();
 
         today.setHours(0, 0, 0, 0);
+
         tenYearsAgo.setHours(0, 0, 0, 0);
         tenYearsAgo.setFullYear(today.getFullYear() - 10);
 

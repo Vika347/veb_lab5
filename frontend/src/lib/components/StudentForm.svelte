@@ -1,9 +1,8 @@
-<!-- iragrom — форма, клиентская валидация -->
+<!-- — форма, клиентская валидация -->
 <script>
     import { enhance } from '$app/forms';
     import { goto as navigate } from '$app/navigation';
     import { validateStudent } from '../utils/validation.js';
-    import { notifyStudents } from '../studentChannel.js';
     import LoadingSpinner from './LoadingSpinner.svelte';
     export let studentId = null;
     export let initialStudent = null;
@@ -23,7 +22,7 @@
         if (!isAdmin || Object.keys(errors).length) { cancel(); return; }
         saving = true;
         return async ({ result, update }) => {
-            if (result.type === 'redirect') notifyStudents(studentId === null ? 'create' : 'update', studentId);
+            if (result.type === 'redirect') 
             await update({ reset: false });
             saving = false;
         };

@@ -1,3 +1,8 @@
-// Vika347 — настройки SvelteKit
+// Настройки SvelteKit
 import adapter from '@sveltejs/adapter-node';
-export default { kit: { adapter: adapter() } };
+
+export default {
+    kit: {
+        adapter: adapter()
+    }
+};

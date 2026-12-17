@@ -1,89 +1,82 @@
-<!-- iragrom — список студентов -->
+<!-- список студентов -->
 <script>
+    import { Subject, debounceTime } from 'rxjs';
     import { onMount } from 'svelte';
-    import { goto } from '$app/navigation';
-    import { notifyStudents } from '$lib/studentChannel.js';
+    import { goto, invalidate } from '$app/navigation';
+    import { navigating } from '$app/stores';
 
     import StudentTable from '$lib/components/StudentTable.svelte';
     import StudentFilters from '$lib/components/StudentFilters.svelte';
     import Pagination from '$lib/components/Pagination.svelte';
     import LoadingSpinner from '$lib/components/LoadingSpinner.svelte';
 
-    import { deleteStudent } from '$lib/services/studentsApi.js';
-    import { createStudentSearch } from '$lib/rxjs/studentSearch.js';
+    import { applyAction } from '$app/forms';
 
-    // Роль пользователя передаёт общий layout
     export let data;
+
+    // Реактивные данные страницы
     $: isAdmin = data.user?.role === 'ADMIN';
+    $: students = data.students;
+    $: hasNext = data.hasNext;
 
-    // Функция перехода на другую страницу
-    const navigate = goto;
+    // Состояние загрузки из SvelteKit
+    $: loading = $navigating?.to?.url.pathname === '/students';
 
-    // Данные студентов
-    let students = data.students;
-    let hasNext = data.hasNext;
-
-    // Состояние страницы
-    let loading = false;
     let deleting = false;
     let error = '';
 
-    // Настройки пагинации
-    let page = 1;
-    let size = 10;
+    // Синхронизация параметров с серверными данными
+    $: page = data.params.page;
+    $: size = data.params.size;
 
-    // Фильтры и сортировка
-    let filters = {
-        search: '',
-        group: '',
-        dormNumber: '',
-        sortBy: 'id',
-        sortOrder: 'asc'
+    $: filters = {
+        search: data.params.search,
+        group: data.params.group,
+        dormNumber: data.params.dormNumber,
+        sortBy: data.params.sortBy,
+        sortOrder: data.params.sortOrder
     };
 
-    // Экземпляр реактивного поиска
-    let studentSearch;
+    // RxJS используется для задержки поиска
+    const searchSubject = new Subject();
 
-    // Формируем параметры запроса
-    function getParams() {
-        return {
+    // Формируем URL из текущих параметров
+    function getStudentsUrl() {
+        const params = new URLSearchParams();
+
+        for (const [key, value] of Object.entries({
             ...filters,
             page,
             size
-        };
-    }
-
-    // Обновляем список через RxJS
-    function loadStudents() {
-        loading = true;
-        error = '';
-
-        studentSearch?.search(getParams());
-    }
-
-    // Обработка результата поиска
-    function handleResult(result) {
-        loading = false;
-
-        if (result.error) {
-            error = result.error.message || 'Не удалось загрузить студентов';
-            students = [];
-            hasNext = false;
-            return;
+        })) {
+            if (value !== '' && value != null) {
+                params.set(key, String(value));
+            }
         }
 
-        students = result.students || [];
-        hasNext = result.hasNext;
-        if (!students.length && page > 1) { page--; loadStudents(); }
+        return `/students?${params.toString()}`;
+    }
+
+    // Загрузка данных через навигацию SvelteKit
+    async function loadStudents() {
+        error = '';
+
+        try {
+            await goto(getStudentsUrl(), {
+                noScroll: true,
+                keepFocus: true
+            });
+        } catch (err) {
+            error = err.message || 'Не удалось загрузить студентов';
+        }
     }
 
     // Изменение фильтров
     function changeFilters(newFilters) {
         filters = newFilters;
-
-        // При изменении фильтров возвращаемся на первую страницу
         page = 1;
-        loadStudents();
+
+        searchSubject.next();
     }
 
     // Сброс фильтров
@@ -106,67 +99,83 @@
         loadStudents();
     }
 
-    // Изменение количества записей на странице
+    // Изменение количества записей
     function changeSize(newSize) {
         size = newSize;
         page = 1;
         loadStudents();
     }
 
-    // Просмотр информации о студенте
+    // Просмотр студента
     function viewStudent(id) {
-        navigate(`/students/${id}`);
+        goto(`/students/${id}`);
     }
 
     // Редактирование студента
     function editStudent(id) {
         if (isAdmin) {
-            navigate(`/students/${id}/edit`);
+            goto(`/students/${id}/edit`);
         }
     }
 
     // Добавление студента
     function addStudent() {
         if (isAdmin) {
-            navigate('/students/new');
+            goto('/students/new');
         }
     }
 
-    // Удаление студента
-    async function removeStudent(id) {
-        if (!isAdmin || deleting) return;
+    function removeStudent({ cancel }) {
+        if (!isAdmin || deleting) {
+            cancel();
+            return;
+        }
 
         deleting = true;
         error = '';
 
-        try {
-            await deleteStudent(id);
-            notifyStudents('delete', id);
-            if (students.length === 1 && page > 1) page--;
+        return async ({ result }) => {
+            try {
+                if (result.type === 'success') {
 
-            // После удаления обновляем список
-            loadStudents();
+                    // Если удалили последнего студента на странице,
+                    // переходим на предыдущую страницу
+                    if (students.length === 1 && page > 1) {
+                        page--;
+                        await loadStudents();
+                    } else {
+                        await invalidate('app:students');
+                    }
 
-        } catch (err) {
-            error = err.message || 'Не удалось удалить студента';
+                } else if (result.type === 'failure') {
+                    error = result.data?.message ||
+                        'Не удалось удалить студента';
 
-        } finally {
-            deleting = false;
-        }
+                } else {
+                    await applyAction(result);
+                }
+
+            } catch (err) {
+                error = err.message ||
+                    'Не удалось обработать результат удаления';
+
+            } finally {
+                deleting = false;
+            }
+        };
     }
 
-    // При открытии страницы подключаем RxJS
+    // Подключаем RxJS
     onMount(() => {
-        studentSearch = createStudentSearch(handleResult);
+        const subscription = searchSubject.pipe(
+            debounceTime(400)
+        ).subscribe(() => {
+            loadStudents();
+        });
 
-        // SSR уже загрузил первую страницу
-        const channel = new BroadcastChannel('students');
-        channel.onmessage = () => loadStudents();
-
-        // При закрытии страницы удаляем подписку
         return () => {
-            studentSearch.destroy();
-            channel.close();
+            subscription.unsubscribe();
+            searchSubject.complete();
         };
     });
 </script>
@@ -217,6 +226,7 @@
         <StudentTable
             {students}
             {isAdmin}
+            {deleting}
             onView={viewStudent}
             onEdit={editStudent}
             onDelete={removeStudent}

@@ -1,3 +1,6 @@
-// Vika347 — начальная страница
+// Начальная страница
 import { redirect } from '@sveltejs/kit';
-export function load() { redirect(303, '/students'); }
+
+export function load() {
+    redirect(303, '/students');
+}
