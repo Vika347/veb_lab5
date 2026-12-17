@@ -13,6 +13,14 @@ export async function load({ locals, depends, url }) {
         search: url.searchParams.get('search') || '',
         group: url.searchParams.get('group') || '',
         dormNumber: url.searchParams.get('dormNumber') || '',
+
+        id: url.searchParams.get('id') || '',
+        isuId: url.searchParams.get('isuId') || '',
+        roomNumber: url.searchParams.get('roomNumber') || '',
+        settlementDate: url.searchParams.get('settlementDate') || '',
+        isForeigner: url.searchParams.get('isForeigner') || '',
+        notes: url.searchParams.get('notes') || '',
+
         sortBy: url.searchParams.get('sortBy') || 'id',
         sortOrder: url.searchParams.get('sortOrder') || 'asc',
         page: Number(url.searchParams.get('page') || 1),

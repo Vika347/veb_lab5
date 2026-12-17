@@ -33,6 +33,14 @@
         search: data.params.search,
         group: data.params.group,
         dormNumber: data.params.dormNumber,
+
+        id: data.params.id,
+        isuId: data.params.isuId,
+        roomNumber: data.params.roomNumber,
+        settlementDate: data.params.settlementDate,
+        isForeigner: data.params.isForeigner,
+        notes: data.params.notes,
+
         sortBy: data.params.sortBy,
         sortOrder: data.params.sortOrder
     };

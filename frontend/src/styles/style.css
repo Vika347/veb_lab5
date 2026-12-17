@@ -472,13 +472,7 @@ button, .btn, .navbar {
     .student-table { font-size: 0.8rem; min-width: 500px; }
     .btn { font-size: 0.8rem; padding: 0.4rem 0.8rem; }
 }
-/* iragrom — StudentFilters */
 
-/* iragrom — LoadingSpinner */
-
-/* iragrom — StudentForm */
-
-/* iragrom — Pagination */
 
     /* Оформление в цветах старой ЛР3 */
     .pagination {
@@ -517,7 +511,7 @@ button, .btn, .navbar {
         font-family: inherit;
     }
 
-/* iragrom — StudentTable */
+/* — StudentTable */
 
-/* Vika347 — тема */
+/* тема */
 body.dark { background:#23282d; color:#e0e0e0; } body.dark .container, body.dark .navbar, body.dark .filters, body.dark .profile-card, body.dark input, body.dark select, body.dark textarea, body.dark table, body.dark th, body.dark td { background:#343c43; color:#eee; } body.dark h1, body.dark label, body.dark a { color:#eee; } .table-wrapper { overflow-x:auto; } .nav-loading { padding:8px; }

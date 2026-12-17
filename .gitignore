@@ -37,9 +37,13 @@ build/
 ### Mac OS ###
 .DS_Store
 
-# Секреты и конфигурация
+# Секреты и локальные настройки
 .env
-.env
+.env.*
+!.env.example
+
+# Резервные копии
+.polling-backup-*/
 
 # Логи
 *.log
@@ -49,6 +53,4 @@ build/
 frontend/node_modules/
 frontend/.svelte-kit/
 frontend/build/
-frontend/.env
-.env
-!.env
+

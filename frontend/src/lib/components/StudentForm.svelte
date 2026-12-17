@@ -18,15 +18,24 @@
     $: if (form) { errors = form.errors || {}; error = form.error || ''; }
     function resetForm() { student = emptyStudent(); errors = {}; error = ''; }
     function saveStudent({ cancel }) {
-        errors = validateStudent(student);
-        if (!isAdmin || Object.keys(errors).length) { cancel(); return; }
-        saving = true;
-        return async ({ result, update }) => {
-            if (result.type === 'redirect') 
-            await update({ reset: false });
-            saving = false;
-        };
-    }
+         errors = validateStudent(student);
+         error = '';
+
+         if (!isAdmin || saving || Object.keys(errors).length) {
+             cancel();
+             return;
+         }
+
+         saving = true;
+
+         return async ({ update }) => {
+             try {
+                 await update({ reset: false });
+             } finally {
+                 saving = false;
+             }
+         };
+     }
 </script>
 <div class="view__header">
     <h1>
