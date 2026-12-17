@@ -8,26 +8,48 @@
     export let data;
 
     let dark = false;
-    let channel;
+
+    // Синхронизация выхода между вкладками
+    function handleStorage(event) {
+        if (event.key === 'session:logout' && event.newValue) {
+            window.location.replace('/login');
+        }
+    }
 
     onMount(() => {
         dark = localStorage.getItem('theme') === 'dark';
+
         document.body.classList.toggle('dark', dark);
 
-        channel = new BroadcastChannel('session');
+        window.addEventListener('storage', handleStorage);
 
-        channel.onmessage = () => {
-            window.location.href = '/login';
+        return () => {
+            window.removeEventListener('storage', handleStorage);
         };
-
-        return () => channel.close();
     });
 
+    // Переключение темы
     function changeTheme() {
         dark = !dark;
 
         document.body.classList.toggle('dark', dark);
         localStorage.setItem('theme', dark ? 'dark' : 'light');
+    }
+
+    // Обработка результата выхода из аккаунта
+    function handleLogout() {
+        return async ({ result, update }) => {
+            try {
+                if (result.type === 'redirect') {
+                    localStorage.setItem(
+                        'session:logout',
+                        String(Date.now())
+                    );
+                }
+            } finally {
+                await update();
+            }
+        };
     }
 </script>
 
@@ -49,13 +71,7 @@
             <form
                 method="POST"
                 action="/logout"
-                use:enhance={() => async ({ result, update }) => {
-                    if (result.type === 'redirect') {
-                        channel?.postMessage('logout');
-                    }
-
-                    await update();
-                }}
+                use:enhance={handleLogout}
             >
                 <button class="btn" type="submit">
                     Выйти
